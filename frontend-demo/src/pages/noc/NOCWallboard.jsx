@@ -1,0 +1,239 @@
+import React, { useState, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import {
+  Server,
+  Box,
+  Activity,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
+  Cpu,
+  MemoryStick,
+  HardDrive,
+  Network,
+  Zap,
+  Bell,
+} from 'lucide-react'
+import API from '../../api/client'
+import { wsManager } from '../../lib/websocket'
+
+function NOCWallboard() {
+  const [time, setTime] = useState(new Date())
+  const [containers, setContainers] = useState([])
+  const [serverStats, setServerStats] = useState(null)
+  const [alerts, setAlerts] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const timer = setInterval(() => setTime(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const fetchData = async () => {
+    try {
+      const [containerData, serverData, alertData] = await Promise.all([
+        API.docker.containers.list(),
+        API.server.status(),
+        API.alerts.list()
+      ])
+      setContainers(containerData)
+      setServerStats(serverData)
+      setAlerts(alertData)
+      setLoading(false)
+    } catch (error) {
+      console.error('NOC fetch error:', error)
+    }
+  }
+
+  useEffect(() => {
+    fetchData()
+    
+    wsManager.on('container:status', fetchData)
+    wsManager.on('metrics:update', (data) => {
+      setServerStats(prev => ({ ...prev, ...data }))
+    })
+    wsManager.on('alert:new', fetchData)
+
+    const interval = setInterval(fetchData, 10000)
+    return () => {
+      clearInterval(interval)
+      wsManager.off('container:status')
+      wsManager.off('metrics:update')
+      wsManager.off('alert:new')
+    }
+  }, [])
+
+  const runningContainers = containers.filter(c => c.status === 'running')
+  const unhealthy = containers.filter(c => c.status === 'exited' || c.status === 'dead')
+  const criticalAlerts = alerts.filter(a => a.severity === 'critical' && a.status !== 'resolved')
+
+  const StatCard = ({ title, value, icon: Icon, color, subtitle }) => (
+    <div className={`glass-card p-4 md:p-6 text-center border-l-4 border-${color}-500`}>
+      <Icon className={`w-6 h-6 md:w-8 md:h-8 mx-auto text-${color}-500 mb-2`} />
+      <p className="text-2xl md:text-4xl font-bold font-mono">{value}</p>
+      <p className="text-xs md:text-sm text-secondary-400">{title}</p>
+      {subtitle && <p className="text-xs text-secondary-500 mt-1">{subtitle}</p>}
+    </div>
+  )
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-secondary-950">
+        <div className="text-center">
+          <Zap className="w-12 h-12 animate-pulse text-primary-500 mx-auto" />
+          <p className="text-secondary-400 mt-4">Loading NOC Wallboard...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-secondary-950 text-white p-4 md:p-8">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row items-center justify-between mb-6 md:mb-8">
+        <div className="text-center md:text-left">
+          <h1 className="text-2xl md:text-4xl font-bold gradient-text">NOC Wallboard</h1>
+          <p className="text-secondary-400 text-sm md:text-lg">Live Infrastructure Monitoring</p>
+        </div>
+        <div className="text-center md:text-right mt-2 md:mt-0">
+          <p className="text-2xl md:text-4xl font-mono font-bold">{time.toLocaleTimeString()}</p>
+          <p className="text-xs md:text-sm text-secondary-400">{time.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        </div>
+      </div>
+
+      {/* Status Bar */}
+      <div className="flex items-center justify-between gap-2 mb-6 p-3 rounded-xl glass">
+        <div className="flex items-center gap-2">
+          <div className={`w-2 h-2 rounded-full ${criticalAlerts.length === 0 ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
+          <span className="text-xs md:text-sm font-medium">
+            {criticalAlerts.length === 0 ? 'All Systems Operational' : `${criticalAlerts.length} Critical Alerts`}
+          </span>
+        </div>
+        <div className="flex items-center gap-4 text-xs md:text-sm text-secondary-400">
+          <span>🟢 {runningContainers.length} Running</span>
+          <span>🔴 {unhealthy.length} Unhealthy</span>
+          <span>🔔 {alerts.filter(a => a.status !== 'resolved').length} Alerts</span>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-6">
+        <StatCard title="Servers" value="1" icon={Server} color="blue" />
+        <StatCard 
+          title="Containers" 
+          value={containers.length} 
+          icon={Box} 
+          color="green"
+          subtitle={`${runningContainers.length} running`}
+        />
+        <StatCard 
+          title="Alerts" 
+          value={alerts.filter(a => a.status !== 'resolved').length} 
+          icon={Bell} 
+          color="red"
+          subtitle={`${criticalAlerts.length} critical`}
+        />
+        <StatCard 
+          title="CPU" 
+          value={`${Math.round(serverStats?.cpu_percent || 0)}%`} 
+          icon={Cpu} 
+          color="purple"
+        />
+      </div>
+
+      {/* Metrics */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-6">
+        <div className="glass-card p-4 text-center">
+          <div className="flex items-center justify-between mb-2">
+            <MemoryStick className="w-4 h-4 text-green-500" />
+            <span className="text-lg md:text-2xl font-mono font-bold">{Math.round(serverStats?.mem_percent || 0)}%</span>
+          </div>
+          <div className="w-full h-1.5 bg-secondary-800 rounded-full overflow-hidden">
+            <div className="h-full bg-green-500 rounded-full" style={{ width: `${serverStats?.mem_percent || 0}%` }} />
+          </div>
+          <p className="text-xs text-secondary-400 mt-1">RAM</p>
+        </div>
+        
+        <div className="glass-card p-4 text-center">
+          <div className="flex items-center justify-between mb-2">
+            <HardDrive className="w-4 h-4 text-blue-500" />
+            <span className="text-lg md:text-2xl font-mono font-bold">{Math.round(serverStats?.disk_percent || 0)}%</span>
+          </div>
+          <div className="w-full h-1.5 bg-secondary-800 rounded-full overflow-hidden">
+            <div className="h-full bg-blue-500 rounded-full" style={{ width: `${serverStats?.disk_percent || 0}%` }} />
+          </div>
+          <p className="text-xs text-secondary-400 mt-1">Disk</p>
+        </div>
+        
+        <div className="glass-card p-4 text-center">
+          <div className="flex items-center justify-between mb-2">
+            <Activity className="w-4 h-4 text-yellow-500" />
+            <span className="text-lg md:text-2xl font-mono font-bold">{serverStats?.load_1min?.toFixed(1) || '0.0'}</span>
+          </div>
+          <p className="text-xs text-secondary-400">Load Average</p>
+        </div>
+        
+        <div className="glass-card p-4 text-center">
+          <div className="flex items-center justify-between mb-2">
+            <Network className="w-4 h-4 text-purple-500" />
+            <span className="text-lg md:text-2xl font-mono font-bold">{unhealthy.length}</span>
+          </div>
+          <p className="text-xs text-secondary-400">Unhealthy Containers</p>
+        </div>
+      </div>
+
+      {/* Container Status */}
+      <div className="glass-card p-4 md:p-6 mb-6">
+        <h2 className="text-sm md:text-lg font-bold mb-4">Container Status</h2>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+          {containers.slice(0, 12).map((container) => {
+            const isRunning = container.status === 'running'
+            return (
+              <div
+                key={container.id}
+                className={`p-3 rounded-xl text-center ${
+                  isRunning
+                    ? 'bg-green-500/10 border border-green-500/20'
+                    : 'bg-red-500/10 border border-red-500/20'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-medium text-xs md:text-sm truncate">{container.name}</span>
+                  <div className={`w-2 h-2 rounded-full ${isRunning ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
+                </div>
+                <p className="text-xs text-secondary-400 capitalize">{container.status}</p>
+              </div>
+            )
+          })}
+        </div>
+        {containers.length > 12 && (
+          <p className="text-center text-xs text-secondary-400 mt-4">
+            + {containers.length - 12} more containers
+          </p>
+        )}
+      </div>
+
+      {/* Alerts Ticker */}
+      {alerts.filter(a => a.status !== 'resolved').length > 0 && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="p-4 glass-card bg-red-500/10 border-red-500/20"
+        >
+          <div className="flex items-center gap-3 md:gap-4">
+            <AlertTriangle className="w-5 h-5 md:w-6 md:h-6 text-red-500 flex-shrink-0" />
+            <div className="flex-1 overflow-hidden">
+              <p className="text-sm md:text-base animate-marquee whitespace-nowrap">
+                {alerts.filter(a => a.status !== 'resolved').map(a => 
+                  `🔴 ${a.severity.toUpperCase()}: ${a.container_name} - ${a.message}`
+                ).join(' • ')}
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </div>
+  )
+}
+
+export default NOCWallboard

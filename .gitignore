@@ -8,6 +8,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # OS
 .DS_Store
@@ -48,6 +49,8 @@ frontend-demo/node_modules/
 frontend-demo/dist/
 frontend-demo/package-lock.json
 backend-demo/ai_agent_demo.db
+backend-demo/ai_agent.db
+backend-demo/ai_agent.db.bak
 
 # Frontend build
 frontend/dist/
@@ -61,3 +64,6 @@ logs/
 monitor.log
 external_*.log
 frontend.log
+
+# Vercel
+.vercel

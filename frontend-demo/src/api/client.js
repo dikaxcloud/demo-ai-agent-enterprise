@@ -1,7 +1,7 @@
 import axios from 'axios'
 
-// BASE_URL kosong = menggunakan proxy Vite
-const BASE_URL = ''
+// Support Vercel production: use VITE_API_URL if set, fallback to Vite proxy (empty)
+const BASE_URL = import.meta.env.VITE_API_URL || ''
 
 console.log('🔗 API Base URL:', BASE_URL || '/ (using Vite proxy)')
 

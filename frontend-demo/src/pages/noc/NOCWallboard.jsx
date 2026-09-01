@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import {
   Server,
   Box,
@@ -13,6 +14,10 @@ import {
   Network,
   Zap,
   Bell,
+  X,
+  Maximize2,
+  Minimize2,
+  LayoutDashboard,
 } from 'lucide-react'
 import API from '../../api/client'
 import { wsManager } from '../../lib/websocket'
@@ -24,6 +29,11 @@ function NOCWallboard() {
   const [serverStats, setServerStats] = useState(null)
   const [alerts, setAlerts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const toggleFullscreen=()=>{
+    if(!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(()=>{}); setIsFullscreen(true)}
+    else { document.exitFullscreen().catch(()=>{}); setIsFullscreen(false)}
+  }
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000)
@@ -93,12 +103,21 @@ function NOCWallboard() {
   }
 
   return (
-    <div className="min-h-screen bg-secondary-950 text-white p-4 md:p-8">
+    <div className="min-h-screen bg-secondary-950 text-white p-4 md:p-8 relative">
+      {/* Top controls — Exit & Fullscreen */}
+      <div className="absolute top-3 right-3 md:top-4 md:right-4 flex items-center gap-2 z-10">
+        <button onClick={toggleFullscreen} className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur border border-white/10 text-white" title={isFullscreen? 'Exit Fullscreen':'Fullscreen (F)'}>
+          {isFullscreen? <Minimize2 className="w-5 h-5"/>: <Maximize2 className="w-5 h-5"/>}
+        </button>
+        <Link to="/" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-purple-600 text-white font-medium shadow-lg hover:scale-105 transition">
+          <LayoutDashboard className="w-4 h-4"/> Keluar <X className="w-4 h-4"/>
+        </Link>
+      </div>
       {/* Header */}
-      <div className="flex flex-col md:flex-row items-center justify-between mb-6 md:mb-8">
+      <div className="flex flex-col md:flex-row items-center justify-between mb-6 md:mb-8 pt-10 md:pt-0">
         <div className="text-center md:text-left">
           <h1 className="text-2xl md:text-4xl font-bold gradient-text">NOC Wallboard</h1>
-          <p className="text-secondary-400 text-sm md:text-lg">Live Infrastructure Monitoring</p>
+          <p className="text-secondary-400 text-sm md:text-lg">Live • dik-ai-agent.web.id • Demo Enterprise</p>
         </div>
         <div className="text-center md:text-right mt-2 md:mt-0">
           <p className="text-2xl md:text-4xl font-mono font-bold">{time.toLocaleTimeString()}</p>

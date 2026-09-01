@@ -29,14 +29,25 @@ function Incidents() {
 
   useEffect(() => {
     fetchIncidents()
+    // Load demo incidents from localStorage (pushed by Containers STOP)
+    const stored = (()=>{ try{ const v=JSON.parse(localStorage.getItem('demo_incidents_v2')||'null'); return v&&Array.isArray(v)? v: null } catch{return null}})()
+    if(stored?.length) setIncidents(prev=> {
+      const ids=new Set(prev.map(p=>p.incident_id)); const add=stored.filter(s=>!ids.has(s.incident_id)); return add.length? [...add, ...prev]: prev
+    })
+    const offBus=(() => {
+      const h=(e)=>{
+        const inc=e.detail
+        setIncidents(v=> [inc, ...v])
+      }
+      window.addEventListener('demo:incident', h)
+      return ()=> window.removeEventListener('demo:incident', h)
+    })()
     
     wsManager.on('incident:new', (data) => {
-      console.log('🚨 New incident:', data)
-      fetchIncidents()
+      setIncidents(v=> [data, ...v])
     })
     
     wsManager.on('alert:new', (data) => {
-      // Jika alert critical, refresh incidents
       if (data.severity === 'critical') {
         setTimeout(fetchIncidents, 1000)
       }
@@ -48,6 +59,7 @@ function Incidents() {
     }
 
     return () => {
+      offBus()
       wsManager.off('incident:new')
       wsManager.off('alert:new')
       clearInterval(interval)

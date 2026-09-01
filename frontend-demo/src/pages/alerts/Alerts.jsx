@@ -14,6 +14,7 @@ import {
 import API from '../../api/client'
 import { wsManager } from '../../lib/websocket'
 import { DEMO_ALERTS } from '../../utils/demoData'
+import { notifyToast } from '../../utils/incidentBus'
 
 function Alerts() {
   const [alerts, setAlerts] = useState([])
@@ -74,23 +75,16 @@ function Alerts() {
     }
   }, [autoRefresh])
 
-  const handleAcknowledge = async (id) => {
-    try {
-      await API.alerts.ack(id)
-      await fetchAlerts()
-    } catch (error) {
-      console.error('Failed to acknowledge:', error)
-    }
+  const [confirm,setConfirm]=useState({open:false, alert:null, action:null})
+  const doConfirm=async()=>{
+    const {alert, action}=confirm
+    try{
+      if(action==='ack'){ await API.alerts.ack(alert.id).catch(()=>{}); setAlerts(v=> v.map(a=> a.id===alert.id? {...a, status:'acknowledged', acknowledged_at: new Date().toISOString()}:a)); notifyToast({type:'success', title:`✅ ACK ${alert.container_name}`, message:`Alert #${alert.id} acknowledged — animasi real`}) }
+      if(action==='resolve'){ await API.alerts.resolve(alert.id).catch(()=>{}); setAlerts(v=> v.map(a=> a.id===alert.id? {...a, status:'resolved', resolved_at: new Date().toISOString()}:a)); notifyToast({type:'success', title:`✅ Resolved ${alert.container_name}`, message:`Alert #${alert.id} resolved — card animasi hijau`}) }
+    } finally{ setConfirm({open:false, alert:null, action:null}) }
   }
-
-  const handleResolve = async (id) => {
-    try {
-      await API.alerts.resolve(id)
-      await fetchAlerts()
-    } catch (error) {
-      console.error('Failed to resolve:', error)
-    }
-  }
+  const handleAcknowledge=(alert)=> setConfirm({open:true, alert, action:'ack'})
+  const handleResolve=(alert)=> setConfirm({open:true, alert, action:'resolve'})
 
   const getStatusConfig = (severity) => {
     const configs = {
@@ -232,8 +226,8 @@ function Alerts() {
                   <div className="flex items-center gap-2 flex-shrink-0">
                     {!isAcknowledged && !isResolved && (
                       <button
-                        onClick={() => handleAcknowledge(alert.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500/10 text-primary-500 hover:bg-primary-500/20 transition-all duration-200 text-sm font-medium"
+                        onClick={() => handleAcknowledge(alert)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-600 text-white hover:scale-105 transition shadow font-medium text-sm"
                       >
                         <Check className="w-4 h-4" />
                         ACK
@@ -241,8 +235,8 @@ function Alerts() {
                     )}
                     {!isResolved && (
                       <button
-                        onClick={() => handleResolve(alert.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-500/10 text-green-500 hover:bg-green-500/20 transition-all duration-200 text-sm font-medium"
+                        onClick={() => handleResolve(alert)}
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:scale-105 transition shadow font-medium text-sm"
                       >
                         <CheckCircle className="w-4 h-4" />
                         Resolve
@@ -263,6 +257,24 @@ function Alerts() {
           <p className="text-secondary-400">All clear! No alerts match your criteria</p>
         </div>
       )}
+      <AnimatePresence>
+        {confirm.open && (
+          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={()=> setConfirm({open:false, alert:null, action:null})}/>
+            <motion.div initial={{scale:0.92,y:12}} animate={{scale:1,y:0}} className="relative glass-card p-6 w-full max-w-md">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 ${confirm.action==='ack'?'bg-primary-600 text-white':'bg-emerald-600 text-white'}`}>
+                {confirm.action==='ack'? <Check className="w-6 h-6"/> : <CheckCircle className="w-6 h-6"/>}
+              </div>
+              <h3 className="text-lg font-bold text-center">{confirm.action==='ack'?'Acknowledge Alert?':'Resolve Alert?'}</h3>
+              <p className="text-sm text-secondary-500 text-center mt-2"><b>{confirm.alert?.container_name}</b> • #{confirm.alert?.id}<br/>{confirm.alert?.message}</p>
+              <div className="flex gap-3 mt-6">
+                <button onClick={()=> setConfirm({open:false, alert:null, action:null})} className="flex-1 py-2.5 rounded-xl glass">Batal</button>
+                <button onClick={doConfirm} className={`flex-1 py-2.5 rounded-xl text-white font-medium ${confirm.action==='ack'?'bg-primary-600':'bg-emerald-600'}`}>{confirm.action==='ack'?'ACK':'Resolve'}</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

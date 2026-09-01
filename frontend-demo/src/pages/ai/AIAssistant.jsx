@@ -1,258 +1,114 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useSearchParams } from 'react-router-dom'
-import {
-  Bot,
-  Send,
-  Sparkles,
-  Cpu,
-  Server,
-  Shield,
-  RefreshCw,
-  Copy,
-  Check,
-  Loader2,
-  Zap,
-} from 'lucide-react'
+import { Bot, Send, Cpu, Server, Shield, RefreshCw, Copy, Check, Loader2, Zap, Sparkles } from 'lucide-react'
 import API from '../../api/client'
 
 const suggestedQuestions = [
   'Apa penyebab container restart terus?',
-  'Analisa log container nginx',
+  'Analisa log container ai-agent-core',
   'Buatkan docker-compose PostgreSQL',
-  'Optimasi server Linux saya',
-  'Cek status container api-backend',
+  'Optimasi server Armbian saya',
+  'Cek status container vector-db-qdrant',
   'Bagaimana cara backup database?',
   'Apa itu container orchestration?',
   'Cara monitoring Docker dengan AI?',
 ]
 
-function AIAssistant() {
-  const [searchParams] = useSearchParams()
-  const containerParam = searchParams.get('container')
-  
-  const [messages, setMessages] = useState([
-    { 
-      type: 'assistant', 
-      content: '👋 Halo! Saya AI Assistant untuk monitoring container dan server. Bagaimana saya bisa membantu?' 
-    }
-  ])
-  const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const messagesEndRef = useRef(null)
+export default function AIAssistant(){
+  const [searchParams]=useSearchParams()
+  const containerParam=searchParams.get('container')
+  const [messages,setMessages]=useState([{type:'assistant', content:'👋 Halo! Saya AI Assistant untuk monitoring container dan server di **dik-ai-agent.web.id** (Demo Enterprise).\n\nTanya apa aja — saya pakai data simulasi real-case. Contoh: “Analisa container ai-agent-core”'}])
+  const [input,setInput]=useState('')
+  const [loading,setLoading]=useState(false)
+  const [copiedIdx,setCopiedIdx]=useState(null)
+  const listRef=useRef(null)
+  const endRef=useRef(null)
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+  const scrollToBottom=()=> endRef.current?.scrollIntoView({behavior:'smooth', block:'end'})
 
-  useEffect(() => {
-    scrollToBottom()
-  }, [messages])
+  useEffect(()=>{ scrollToBottom() },[messages,loading])
+  useEffect(()=>{ if(containerParam){ const q=`Analisa container ${containerParam}`; setInput(q); setTimeout(()=>{ setMessages(m=>[...m,{type:'user', content:q}]); doChat(q) },400) } },[containerParam])
 
-  // Jika ada container parameter, auto-analyze
-  useEffect(() => {
-    if (containerParam) {
-      setInput(`Analisa container ${containerParam}`)
-      setTimeout(() => handleSend(), 500)
-    }
-  }, [containerParam])
-
-  const handleSend = async () => {
-    if (!input.trim() || loading) return
-
-    const userMessage = { type: 'user', content: input }
-    setMessages(prev => [...prev, userMessage])
-    setInput('')
+  const doChat=async(q)=>{
+    if(!q.trim()||loading) return
     setLoading(true)
-
-    try {
-      const response = await API.ai.chat(input).catch(()=>null)
+    try{
+      const response=await API.ai.chat(q).catch(()=>null)
       if(response?.response){
-        setMessages(prev => [...prev, { type: 'assistant', content: response.response }])
-        if (response.suggested_actions?.length) setMessages(prev => [...prev, { type: 'assistant', content: '💡 **Suggested Actions:**\n' + response.suggested_actions.map(a => `• ${a}`).join('\n') }])
+        setMessages(m=>[...m,{type:'assistant', content: response.response }])
+        if(response.suggested_actions?.length) setMessages(m=>[...m,{type:'assistant', content:'💡 **Suggested Actions:**\n'+response.suggested_actions.map(a=>`• ${a}`).join('\n')}])
       } else {
-        // Enterprise demo fallback — realistic offline answer
-        const demoAnswers={
-          'container': `🔍 **Analisa container ${containerParam||'ai-agent-core'}**\n\n- **Status**: Running • CPU 42.3% • MEM 68.4% • Uptime 2d 14h\n- **Image**: dikaxcloud/ai-agent:5.0.0\n- **Logs (last)**: \`CUDA stream blocked on GPU0\` → deadlock inference worker\n- **Rekomendasi**:\n  1. \`docker restart ai-agent-core\`\n  2. Aktifkan \`MPS\` di docker-compose\n  3. Scale ke 2 replicas\n\nMau saya buatkan docker-compose fix?`,
-          'docker-compose': "```yaml\nservices:\n  postgres:\n    image: postgres:15-alpine\n    environment:\n      POSTGRES_PASSWORD: ••••••\n    volumes: [pgdata:/var/lib/postgresql/data]\n    restart: unless-stopped\n  redis:\n    image: redis:7.2-alpine\n```\n\n💡 Suggested: aktifkan healthcheck + backup WAL daily.",
-          'default': `🤖 **Demo AI Copilot (offline)**\n\nPertanyaan: "${input}"\n\nJawaban simulasi enterprise:\n- Root cause: cek \`docker logs --tail 100 ${containerParam||'ai-agent-core'}\`\n- Metric p95 saat ini 182ms (SLO 200ms)\n- Action: restart + throttling 5k/s\n\n_Ketik \"Analisa container ai-agent-core\" untuk demo lengkap._`
+        const demo={
+          'container': `🔍 **Analisa ${containerParam||'ai-agent-core'}**\n\n**Status** Running • CPU 42.3% • MEM 68.4% • Uptime 2d 14h\n**Image** dikaxcloud/ai-agent:5.0.0\n**Logs tail**: \`CUDA stream blocked on GPU0\` → deadlock\n**Rekomendasi**:\n1. \`docker restart ${containerParam||'ai-agent-core'}\`\n2. Aktifkan MPS di compose\n3. Scale 2 replicas\n\nMau saya buatkan compose fix?`,
+          'docker-compose': "```yaml\nservices:\n  postgres:\n    image: postgres:15-alpine\n    environment:\n      POSTGRES_PASSWORD: ••••••\n    volumes: [pgdata:/var/lib/postgresql/data]\n    restart: unless-stopped\n```\n\n💡 Tambah healthcheck + backup WAL daily.",
+          'default': `🤖 **Demo Copilot (offline)**\nQ: "${q}"\nA: Cek \`docker logs --tail 100 ${containerParam||'ai-agent-core'}\` • p95 182ms (SLO 200ms) • Action: restart + throttling 5k/s\n\n_Ketik \"Analisa container ai-agent-core\" untuk demo lengkap._`
         }
-        const key = input.toLowerCase().includes('docker-compose')? 'docker-compose' : input.toLowerCase().includes('container')? 'container' : 'default'
-        setMessages(prev => [...prev, { type: 'assistant', content: demoAnswers[key] }])
+        const k=q.toLowerCase().includes('docker-compose')?'docker-compose': q.toLowerCase().includes('container')?'container':'default'
+        setMessages(m=>[...m,{type:'assistant', content:demo[k]}])
       }
-    } catch (error) {
-      setMessages(prev => [...prev, { type: 'assistant', content: '❌ Offline demo — coba refresh atau ketik pertanyaan lain.' }])
-    } finally {
-      setLoading(false)
-    }
+    } catch{ setMessages(m=>[...m,{type:'assistant', content:'❌ Offline demo — coba lagi.'}]) } finally{ setLoading(false) }
   }
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
-    }
+  const handleSend=()=>{
+    if(!input.trim()||loading) return
+    const q=input; setMessages(m=>[...m,{type:'user', content:q}]); setInput(''); doChat(q)
   }
-
-  const handleSuggestionClick = (suggestion) => {
-    setInput(suggestion)
-    setTimeout(() => handleSend(), 100)
-  }
-
-  const handleCopy = (content) => {
-    navigator.clipboard.writeText(content)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  const handleClear = () => {
-    setMessages([
-      { type: 'assistant', content: '🧹 Chat cleared. How can I help you?' }
-    ])
-  }
+  const handleKeyPress=(e)=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); handleSend() } }
+  const handleCopy=(c,i)=>{ navigator.clipboard.writeText(c); setCopiedIdx(i); setTimeout(()=>setCopiedIdx(null),1500)}
 
   return (
-    <div className="flex flex-col h-[calc(100vh-12rem)]">
+    <div className="flex flex-col h-[calc(100vh-7rem)] md:h-[calc(100vh-6rem)] max-h-[900px]">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold gradient-text">AI Assistant</h1>
-          <p className="text-secondary-500 dark:text-secondary-400 mt-1">
-            Powered by Gemini 2.5 Flash
-            {containerParam && (
-              <span className="ml-2 text-primary-500">🔍 Analyzing: {containerParam}</span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 text-green-500 text-sm">
-            <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-            <span>AI Online</span>
-          </div>
-          <button
-            onClick={handleClear}
-            className="p-2.5 rounded-xl glass hover:shadow-lg transition-all duration-200 hover:scale-105"
-          >
-            <RefreshCw className="w-5 h-5" />
-          </button>
+      <div className="shrink-0 flex items-center justify-between gap-4 mb-3">
+        <div className="min-w-0"><h1 className="text-2xl md:text-3xl font-bold gradient-text">AI Assistant</h1><p className="text-xs md:text-sm text-secondary-500 truncate">Gemini 2.5 Flash • dik-ai-agent.web.id • Demo {containerParam && <span className="text-primary-600">• Analyzing: {containerParam}</span>}</p></div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-600 text-xs"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"/>AI Online</span>
+          <button onClick={()=>setMessages([{type:'assistant', content:'🧹 Chat cleared. How can I help?'}])} className="p-2.5 rounded-xl glass hover:shadow"><RefreshCw className="w-4 h-4"/></button>
         </div>
       </div>
 
-      {/* Quick Stats */}
-      <div className="flex flex-wrap gap-2 mb-4">
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass text-xs">
-          <Cpu className="w-3 h-3" />
-          <span>AI Context: 100%</span>
-        </div>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass text-xs">
-          <Server className="w-3 h-3" />
-          <span>Container Analysis Ready</span>
-        </div>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass text-xs">
-          <Shield className="w-3 h-3" />
-          <span>Gemini 2.5 Flash</span>
-        </div>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass text-xs">
-          <Zap className="w-3 h-3" />
-          <span>Real-time</span>
-        </div>
-      </div>
-
-      {/* Suggested Questions */}
-      <div className="flex flex-wrap gap-2 mb-4">
-        {suggestedQuestions.map((question, i) => (
-          <button
-            key={i}
-            onClick={() => handleSuggestionClick(question)}
-            className="px-3 py-1.5 rounded-lg glass hover:shadow-lg transition-all duration-200 text-sm hover:scale-105 hover:bg-primary-500/10"
-          >
-            {question}
-          </button>
+      {/* Stats */}
+      <div className="shrink-0 flex flex-wrap gap-2 mb-3">
+        {[{icon:Cpu,label:'Context 100%'},{icon:Server,label:'Analysis Ready'},{icon:Shield,label:'Gemini 2.5'},{icon:Zap,label:'Real-time'}].map(s=>(
+          <span key={s.label} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg glass text-xs"><s.icon className="w-3 h-3"/>{s.label}</span>
         ))}
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto mb-4 space-y-4 scroll-smooth">
+      {/* Suggestions */}
+      <div className="shrink-0 flex flex-wrap gap-2 mb-3 max-h-20 overflow-y-auto">
+        {suggestedQuestions.map((q,i)=>(
+          <button key={i} onClick={()=>{ setInput(q); setTimeout(()=>{ setMessages(m=>[...m,{type:'user', content:q}]); doChat(q); setInput('') },80)}} className="px-3 py-1.5 rounded-full glass text-xs hover:bg-primary-500/10 hover:scale-105 transition">{q}</button>
+        ))}
+      </div>
+
+      {/* Messages — flex-1 scroll, padded bottom so not covered */}
+      <div ref={listRef} className="flex-1 overflow-y-auto space-y-3 pr-1 pb-2 scroll-smooth min-h-0">
         <AnimatePresence>
-          {messages.map((message, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              <div
-                className={`max-w-[85%] p-4 rounded-2xl ${
-                  message.type === 'user'
-                    ? 'bg-gradient-to-r from-primary-500 to-purple-600 text-white shadow-lg shadow-primary-500/30'
-                    : 'glass'
-                }`}
-              >
-                {message.type === 'assistant' && (
-                  <div className="flex items-center gap-2 mb-2">
-                    <Bot className="w-4 h-4 text-primary-500" />
-                    <span className="text-xs font-medium text-secondary-400">AI Assistant</span>
-                    <button
-                      onClick={() => handleCopy(message.content)}
-                      className="ml-auto p-1 rounded hover:bg-secondary-200 dark:hover:bg-secondary-700 transition-colors"
-                    >
-                      {copied ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
-                    </button>
-                  </div>
-                )}
-                <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                  {message.content}
-                </div>
+          {messages.map((m,idx)=>(
+            <motion.div key={idx} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} className={`flex ${m.type==='user'?'justify-end':'justify-start'}`}>
+              <div className={`max-w-[88%] md:max-w-[78%] rounded-2xl px-4 py-3 shadow-sm ${m.type==='user'?'bg-gradient-to-r from-primary-600 to-purple-600 text-white':'glass'}`}>
+                {m.type==='assistant' && <div className="flex items-center gap-2 mb-1.5 text-xs text-secondary-500"><Bot className="w-3.5 h-3.5 text-primary-500"/>AI Assistant <button onClick={()=>handleCopy(m.content,idx)} className="ml-auto p-1 rounded hover:bg-secondary-100 dark:hover:bg-secondary-800">{copiedIdx===idx? <Check className="w-3 h-3 text-emerald-500"/>:<Copy className="w-3 h-3"/>}</button></div>}
+                <div className="whitespace-pre-wrap text-sm leading-relaxed break-words">{m.content}</div>
               </div>
             </motion.div>
           ))}
         </AnimatePresence>
-        {loading && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="flex justify-start"
-          >
-            <div className="glass p-4 rounded-2xl">
-              <div className="flex items-center gap-2">
-                <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />
-                <span className="text-sm text-secondary-400">AI is thinking...</span>
-              </div>
-            </div>
-          </motion.div>
-        )}
-        <div ref={messagesEndRef} />
+        {loading && <div className="flex justify-start"><div className="glass px-4 py-3 rounded-2xl flex items-center gap-2 text-sm"><Loader2 className="w-4 h-4 animate-spin text-primary-500"/>AI is thinking...</div></div>}
+        <div ref={endRef} className="h-2"/>
       </div>
 
-      {/* Input */}
-      <div className="flex items-end gap-3">
-        <div className="flex-1 relative">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder="Ask anything about your infrastructure..."
-            className="w-full px-4 py-3 rounded-xl glass border border-secondary-200/20 dark:border-secondary-700/30 focus:outline-none focus:ring-2 focus:ring-primary-500/50 resize-none min-h-[60px] max-h-[200px]"
-            rows={2}
-          />
-          <div className="absolute bottom-2 right-2 flex items-center gap-1 text-xs text-secondary-400">
-            <span>Enter to send</span>
-            <span className="mx-1">•</span>
-            <span>Shift+Enter for new line</span>
+      {/* Input — shrink-0 sticky, not overlapping */}
+      <div className="shrink-0 pt-3 border-t border-secondary-200/30 dark:border-secondary-700/30 bg-secondary-50/80 dark:bg-secondary-950/80 backdrop-blur sticky bottom-0">
+        <div className="flex items-end gap-2">
+          <div className="flex-1 relative">
+            <textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={handleKeyPress} placeholder="Ask about containers, logs, compose..." rows={1} className="w-full px-4 py-3 pr-12 rounded-2xl glass border border-secondary-200/30 dark:border-secondary-700/30 focus:outline-none focus:ring-2 focus:ring-primary-500/20 resize-none max-h-32 min-h-[48px] text-sm leading-6" style={{height: 'auto'}} onInput={e=>{ e.target.style.height='auto'; e.target.style.height=Math.min(e.target.scrollHeight,128)+'px'}}/>
+            <span className="absolute right-3 bottom-3 text-[11px] text-secondary-400 hidden md:block">Enter ↵ • Shift+Enter ↵</span>
           </div>
+          <button onClick={handleSend} disabled={!input.trim()||loading} className="p-3.5 rounded-2xl bg-gradient-to-r from-primary-600 to-purple-600 text-white shadow-lg hover:scale-105 transition disabled:opacity-40 shrink-0"><Send className="w-5 h-5"/></button>
         </div>
-        <button
-          onClick={handleSend}
-          disabled={!input.trim() || loading}
-          className="p-4 rounded-xl bg-gradient-to-r from-primary-500 to-purple-600 text-white shadow-lg shadow-primary-500/30 hover:shadow-xl hover:scale-105 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
-        </button>
+        <p className="text-[11px] text-secondary-400 mt-2 flex items-center gap-1"><Sparkles className="w-3 h-3"/> Demo replies are simulated — connect backend for Gemini live.</p>
       </div>
     </div>
   )
 }
-
-export default AIAssistant

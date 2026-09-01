@@ -17,6 +17,7 @@ import {
   Terminal,
 } from 'lucide-react'
 import { DemoBadge, DemoOverlay } from '../components/DemoBadge'
+import Toaster from '../components/ui/Toaster'
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -44,6 +45,7 @@ function MainLayout() {
   return (
     <>
       <DemoOverlay />
+      <Toaster />
       <div className="flex h-screen bg-secondary-50 dark:bg-secondary-950">
       {/* Sidebar */}
       <motion.aside

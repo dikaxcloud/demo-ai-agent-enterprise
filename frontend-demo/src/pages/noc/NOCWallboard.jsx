@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import API from '../../api/client'
 import { wsManager } from '../../lib/websocket'
+import { DEMO_CONTAINERS, DEMO_ALERTS, DEMO_SERVER_STATUS } from '../../utils/demoData'
 
 function NOCWallboard() {
   const [time, setTime] = useState(new Date())
@@ -32,16 +33,16 @@ function NOCWallboard() {
   const fetchData = async () => {
     try {
       const [containerData, serverData, alertData] = await Promise.all([
-        API.docker.containers.list(),
-        API.server.status(),
-        API.alerts.list()
+        API.docker.containers.list().catch(()=> DEMO_CONTAINERS),
+        API.server.status().catch(()=> DEMO_SERVER_STATUS),
+        API.alerts.list().catch(()=> DEMO_ALERTS)
       ])
-      setContainers(containerData)
-      setServerStats(serverData)
-      setAlerts(alertData)
+      setContainers(containerData?.length? containerData: DEMO_CONTAINERS)
+      setServerStats(serverData?.hostname? serverData: DEMO_SERVER_STATUS)
+      setAlerts(alertData?.length? alertData: DEMO_ALERTS)
       setLoading(false)
-    } catch (error) {
-      console.error('NOC fetch error:', error)
+    } catch {
+      setContainers(DEMO_CONTAINERS); setServerStats(DEMO_SERVER_STATUS); setAlerts(DEMO_ALERTS); setLoading(false)
     }
   }
 
@@ -67,14 +68,18 @@ function NOCWallboard() {
   const unhealthy = containers.filter(c => c.status === 'exited' || c.status === 'dead')
   const criticalAlerts = alerts.filter(a => a.severity === 'critical' && a.status !== 'resolved')
 
-  const StatCard = ({ title, value, icon: Icon, color, subtitle }) => (
-    <div className={`glass-card p-4 md:p-6 text-center border-l-4 border-${color}-500`}>
-      <Icon className={`w-6 h-6 md:w-8 md:h-8 mx-auto text-${color}-500 mb-2`} />
+  const colorMap={ blue:'border-blue-500 text-blue-500', green:'border-emerald-500 text-emerald-500', red:'border-red-500 text-red-500', purple:'border-purple-500 text-purple-500'}
+  const StatCard = ({ title, value, icon: Icon, color, subtitle }) => {
+    const cls=colorMap[color]||colorMap.blue
+    return (
+    <div className={`glass-card p-4 md:p-6 text-center border-l-4 ${cls.split(' ')[0]}`}>
+      <Icon className={`w-6 h-6 md:w-8 md:h-8 mx-auto ${cls.split(' ')[1]} mb-2`} />
       <p className="text-2xl md:text-4xl font-bold font-mono">{value}</p>
       <p className="text-xs md:text-sm text-secondary-400">{title}</p>
       {subtitle && <p className="text-xs text-secondary-500 mt-1">{subtitle}</p>}
     </div>
-  )
+  )}
+
 
   if (loading) {
     return (

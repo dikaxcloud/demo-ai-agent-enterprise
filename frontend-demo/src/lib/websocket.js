@@ -1,5 +1,5 @@
-// Gunakan URL relatif untuk proxy
-const WS_URL = 'ws://localhost:2011/ws'
+// Support production WSS via env, fallback to host-derived WS
+const WS_URL = import.meta.env.VITE_WS_URL || (typeof window !== 'undefined' ? `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host.replace(/:\d+$/, ':2011')}/ws` : 'ws://localhost:2011/ws')
 
 console.log('🔌 WebSocket URL:', WS_URL)
 
@@ -54,11 +54,12 @@ class WebSocketManager {
         console.log('❌ WebSocket disconnected:', event.code)
         this.isConnected = false
         this.ws = null
-        
+        this.emit('connection:status', { status: 'disconnected', code: event.code })
         if (this.reconnectAttempts < this.maxReconnectAttempts) {
           this.reconnectAttempts++
-          console.log(`🔄 Reconnecting in ${this.reconnectDelay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
-          setTimeout(() => this.connect(), this.reconnectDelay)
+          const delay = Math.min(this.reconnectDelay * Math.pow(1.6, this.reconnectAttempts - 1), 30000)
+          console.log(`🔄 Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
+          setTimeout(() => this.connect(), delay)
         }
       }
 

@@ -71,5 +71,9 @@ export default {
       },
     },
   },
+  safelist: [
+    { pattern: /(bg|text|border)-(primary|green|red|yellow|blue|purple|amber|emerald|cyan)-(50|100|200|300|400|500|600|700)/ },
+    { pattern: /(from|to|via)-(primary|purple|pink|blue|cyan|emerald)-(400|500|600)/ },
+  ],
   plugins: [],
 }

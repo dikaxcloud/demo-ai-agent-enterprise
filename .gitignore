@@ -67,3 +67,5 @@ frontend.log
 
 # Vercel
 .vercel
+.vercel
+.env*

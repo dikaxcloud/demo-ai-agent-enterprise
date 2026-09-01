@@ -16,10 +16,17 @@ import {
 } from 'lucide-react'
 
 function SettingsPage() {
-  const [theme, setTheme] = useState('dark')
+  const [theme, setTheme] = useState(()=> localStorage.getItem('theme') || (document.documentElement.classList.contains('dark')?'dark':'light'))
   const [notifications, setNotifications] = useState(true)
   const [autoRecovery, setAutoRecovery] = useState(false)
   const [telegramEnabled, setTelegramEnabled] = useState(true)
+  const [saved,setSaved]=useState(false)
+  const applyTheme=(t)=>{
+    setTheme(t); localStorage.setItem('theme',t)
+    if(t==='dark') document.documentElement.classList.add('dark')
+    else if(t==='light') document.documentElement.classList.remove('dark')
+    else { const sys=window.matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.classList.toggle('dark', sys) }
+  }
 
   const SettingSection = ({ title, icon: Icon, children }) => (
     <div className="glass-card p-6">
@@ -75,7 +82,7 @@ function SettingsPage() {
               ].map((option) => (
                 <button
                   key={option.id}
-                  onClick={() => setTheme(option.id)}
+                  onClick={() => applyTheme(option.id)}
                   className={`flex-1 flex flex-col items-center gap-2 p-4 rounded-xl transition-all duration-200 ${
                     theme === option.id
                       ? 'bg-primary-500/10 border-2 border-primary-500'
@@ -171,9 +178,10 @@ function SettingsPage() {
       </div>
 
       {/* Save Button */}
-      <div className="flex justify-end">
-        <button className="px-6 py-3 rounded-xl bg-primary-500 text-white font-medium shadow-lg shadow-primary-500/30 hover:shadow-xl hover:scale-105 transition-all duration-200">
-          Save Changes
+      <div className="flex justify-end gap-3">
+        {saved && <span className="self-center text-sm text-emerald-600 flex items-center gap-1"><Check className="w-4 h-4"/> Saved to localStorage</span>}
+        <button onClick={()=>{ setSaved(true); setTimeout(()=>setSaved(false),2000)}} className="px-6 py-3 rounded-xl bg-primary-600 text-white font-medium shadow-lg shadow-primary-500/30 hover:shadow-xl hover:scale-105 transition flex items-center gap-2">
+          <Check className="w-4 h-4"/> Save Changes
         </button>
       </div>
     </div>

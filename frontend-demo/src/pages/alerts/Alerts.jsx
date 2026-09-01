@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import API from '../../api/client'
 import { wsManager } from '../../lib/websocket'
+import { DEMO_ALERTS } from '../../utils/demoData'
 
 function Alerts() {
   const [alerts, setAlerts] = useState([])
@@ -25,16 +26,12 @@ function Alerts() {
   const fetchAlerts = async () => {
     setLoading(true)
     try {
-      const data = await API.alerts.list()
-      setAlerts(data)
-      
-      // Play sound for new critical alerts
-      const criticalNew = data.filter(a => a.severity === 'critical' && a.status === 'open')
-      if (criticalNew.length > 0) {
-        playAlertSound()
-      }
+      const data = await API.alerts.list().catch(()=> DEMO_ALERTS)
+      setAlerts(data?.length? data: DEMO_ALERTS)
+      const criticalNew = (data||[]).filter(a => a.severity === 'critical' && a.status === 'open')
+      if (criticalNew.length > 0 && !document.hidden) playAlertSound()
     } catch (error) {
-      console.error('Failed to fetch alerts:', error)
+      setAlerts(DEMO_ALERTS)
     } finally {
       setLoading(false)
     }

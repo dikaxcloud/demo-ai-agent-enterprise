@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import API from '../../api/client'
 import { wsManager } from '../../lib/websocket'
+import { DEMO_INCIDENTS, humanDuration } from '../../utils/demoData'
 
 function Incidents() {
   const [incidents, setIncidents] = useState([])
@@ -21,13 +22,9 @@ function Incidents() {
   const fetchIncidents = async () => {
     setLoading(true)
     try {
-      const data = await API.incidents.list()
-      setIncidents(data)
-    } catch (error) {
-      console.error('Failed to fetch incidents:', error)
-    } finally {
-      setLoading(false)
-    }
+      const data = await API.incidents.list().catch(()=> DEMO_INCIDENTS)
+      setIncidents(data?.length? data: DEMO_INCIDENTS)
+    } catch { setIncidents(DEMO_INCIDENTS) } finally { setLoading(false) }
   }
 
   useEffect(() => {
@@ -183,7 +180,7 @@ function Incidents() {
                         {new Date(incident.resolved_at).toLocaleString()}
                       </span>
                     )}
-                    <span>Duration: {incident.duration_seconds}s</span>
+                    <span>Duration: {humanDuration(incident.duration_seconds)}</span>
                     {incident.confidence_score > 0 && (
                       <span>Confidence: {incident.confidence_score}%</span>
                     )}

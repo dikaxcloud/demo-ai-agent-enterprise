@@ -16,6 +16,19 @@ import { wsManager } from '../../lib/websocket'
 import { DEMO_ALERTS } from '../../utils/demoData'
 import { notifyToast } from '../../utils/incidentBus'
 
+const ALERTS_STORAGE='demo_alerts_state_v2'
+function loadAlertState(){ try{ return JSON.parse(localStorage.getItem(ALERTS_STORAGE)||'{}')} catch{return{}} }
+function saveAlertState(map){ localStorage.setItem(ALERTS_STORAGE, JSON.stringify(map))}
+function applyStoredState(list){
+  const map=loadAlertState()
+  const now=Date.now()
+  // clean expired resolved (>15s) - auto hapus
+  let changed=false
+  Object.keys(map).forEach(id=>{ const v=map[id]; if(v.status==='resolved' && v.resolved_at && (now - new Date(v.resolved_at).getTime() > 15000)){ delete map[id]; changed=true } })
+  if(changed) saveAlertState(map)
+  return list.map(a=> map[a.id]? {...a, status: map[a.id].status, acknowledged_at: map[a.id].acknowledged_at||a.acknowledged_at, resolved_at: map[a.id].resolved_at||a.resolved_at} : a)
+}
+
 function Alerts() {
   const [alerts, setAlerts] = useState([])
   const [search, setSearch] = useState('')
@@ -28,11 +41,19 @@ function Alerts() {
     setLoading(true)
     try {
       const data = await API.alerts.list().catch(()=> DEMO_ALERTS)
-      setAlerts(data?.length? data: DEMO_ALERTS)
-      const criticalNew = (data||[]).filter(a => a.severity === 'critical' && a.status === 'open')
+      const base=data?.length? data: DEMO_ALERTS
+      const merged=applyStoredState(base)
+      setAlerts(merged)
+      const criticalNew = (base||[]).filter(a => a.severity === 'critical' && a.status === 'open')
       if (criticalNew.length > 0 && !document.hidden) playAlertSound()
+      // schedule auto-remove for any resolved that still within 15s
+      merged.filter(a=>a.status==='resolved'&&a.resolved_at).forEach(a=>{
+        const elapsed=Date.now()-new Date(a.resolved_at).getTime()
+        const remain=15000-elapsed
+        if(remain>0) setTimeout(()=> setAlerts(v=> v.filter(x=> x.id!==a.id)), remain)
+      })
     } catch (error) {
-      setAlerts(DEMO_ALERTS)
+      setAlerts(applyStoredState(DEMO_ALERTS))
     } finally {
       setLoading(false)
     }
@@ -79,8 +100,26 @@ function Alerts() {
   const doConfirm=async()=>{
     const {alert, action}=confirm
     try{
-      if(action==='ack'){ await API.alerts.ack(alert.id).catch(()=>{}); setAlerts(v=> v.map(a=> a.id===alert.id? {...a, status:'acknowledged', acknowledged_at: new Date().toISOString()}:a)); notifyToast({type:'success', title:`✅ ACK ${alert.container_name}`, message:`Alert #${alert.id} acknowledged — animasi real`}) }
-      if(action==='resolve'){ await API.alerts.resolve(alert.id).catch(()=>{}); setAlerts(v=> v.map(a=> a.id===alert.id? {...a, status:'resolved', resolved_at: new Date().toISOString()}:a)); notifyToast({type:'success', title:`✅ Resolved ${alert.container_name}`, message:`Alert #${alert.id} resolved — card animasi hijau`}) }
+      if(action==='ack'){
+        await API.alerts.ack(alert.id).catch(()=>{})
+        const now=new Date().toISOString()
+        const map=loadAlertState(); map[alert.id]={status:'acknowledged', acknowledged_at: now}; saveAlertState(map)
+        setAlerts(v=> v.map(a=> a.id===alert.id? {...a, status:'acknowledged', acknowledged_at: now}:a))
+        notifyToast({type:'success', title:`✅ ACK ${alert.container_name}`, message:`Alert #${alert.id} acknowledged — tersimpan, pindah halaman tetap ACK`})
+      }
+      if(action==='resolve'){
+        await API.alerts.resolve(alert.id).catch(()=>{})
+        const now=new Date().toISOString()
+        const map=loadAlertState(); map[alert.id]={status:'resolved', resolved_at: now}; saveAlertState(map)
+        setAlerts(v=> v.map(a=> a.id===alert.id? {...a, status:'resolved', resolved_at: now}:a))
+        notifyToast({type:'success', title:`✅ Resolved ${alert.container_name}`, message:`Alert #${alert.id} resolved — akan hilang otomatis 15 detik`})
+        // auto hapus 15 detik dengan animasi
+        setTimeout(()=>{
+          setAlerts(v=> v.filter(x=> x.id!==alert.id))
+          const m=loadAlertState(); delete m[alert.id]; saveAlertState(m)
+          notifyToast({type:'info', title:`🗑️ Alert #${alert.id} dismissed`, message:`Sudah 15 detik — auto hapus`})
+        }, 15000)
+      }
     } finally{ setConfirm({open:false, alert:null, action:null}) }
   }
   const handleAcknowledge=(alert)=> setConfirm({open:true, alert, action:'ack'})

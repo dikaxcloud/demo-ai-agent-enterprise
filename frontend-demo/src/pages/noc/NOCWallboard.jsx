@@ -103,25 +103,26 @@ function NOCWallboard() {
   }
 
   return (
-    <div className="min-h-screen bg-secondary-950 text-white p-4 md:p-8 relative">
-      {/* Top controls — Exit & Fullscreen */}
-      <div className="absolute top-3 right-3 md:top-4 md:right-4 flex items-center gap-2 z-10">
-        <button onClick={toggleFullscreen} className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur border border-white/10 text-white" title={isFullscreen? 'Exit Fullscreen':'Fullscreen (F)'}>
-          {isFullscreen? <Minimize2 className="w-5 h-5"/>: <Maximize2 className="w-5 h-5"/>}
-        </button>
-        <Link to="/" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-purple-600 text-white font-medium shadow-lg hover:scale-105 transition">
-          <LayoutDashboard className="w-4 h-4"/> Keluar <X className="w-4 h-4"/>
-        </Link>
-      </div>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row items-center justify-between mb-6 md:mb-8 pt-10 md:pt-0">
-        <div className="text-center md:text-left">
+    <div className="min-h-screen bg-secondary-950 text-white p-4 md:p-8">
+      {/* Header — no overlap */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 md:mb-8">
+        <div className="text-center lg:text-left shrink-0">
           <h1 className="text-2xl md:text-4xl font-bold gradient-text">NOC Wallboard</h1>
           <p className="text-secondary-400 text-sm md:text-lg">Live • dik-ai-agent.web.id • Demo Enterprise</p>
         </div>
-        <div className="text-center md:text-right mt-2 md:mt-0">
-          <p className="text-2xl md:text-4xl font-mono font-bold">{time.toLocaleTimeString()}</p>
-          <p className="text-xs md:text-sm text-secondary-400">{time.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <div className="flex flex-col sm:flex-row items-center gap-3 lg:gap-6 w-full lg:w-auto justify-center lg:justify-end">
+          <div className="text-center sm:text-right order-2 sm:order-1">
+            <p className="text-xl md:text-3xl font-mono font-bold leading-none">{time.toLocaleTimeString()}</p>
+            <p className="text-xs md:text-sm text-secondary-400">{time.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          </div>
+          <div className="flex items-center gap-2 order-1 sm:order-2 shrink-0">
+            <button onClick={toggleFullscreen} className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur border border-white/10 text-white" title={isFullscreen? 'Exit Fullscreen':'Fullscreen (F)'}>
+              {isFullscreen? <Minimize2 className="w-5 h-5"/>: <Maximize2 className="w-5 h-5"/>}
+            </button>
+            <Link to="/" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary-600 to-purple-600 text-white font-medium shadow-lg hover:scale-105 transition">
+              <LayoutDashboard className="w-4 h-4"/> Keluar <X className="w-4 h-4"/>
+            </Link>
+          </div>
         </div>
       </div>
 
